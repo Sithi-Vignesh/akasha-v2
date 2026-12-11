@@ -1,0 +1,28 @@
+from functools import lru_cache
+from pathlib import Path
+from urllib.parse import urlparse
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# repo root .env, regardless of where uvicorn is started from
+ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+
+    DATABASE_URL: str          # pooled, used by the app
+    DATABASE_URL_DIRECT: str   # direct, used by Alembic and the LangGraph checkpointer
+    NEON_AUTH_URL: str
+    NEON_AUTH_JWKS_URL: str
+
+    @property
+    def auth_origin(self) -> str:
+        # used later as iss and aud when verifying the JWT
+        p = urlparse(self.NEON_AUTH_URL)
+        return f"{p.scheme}://{p.netloc}"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
