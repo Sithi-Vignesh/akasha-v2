@@ -15,12 +15,21 @@ class Settings(BaseSettings):
     DATABASE_URL_DIRECT: str   # direct, used by Alembic and the LangGraph checkpointer
     NEON_AUTH_URL: str
     NEON_AUTH_JWKS_URL: str
+    CORS_ORIGINS: str = "http://localhost:5173"
 
     @property
     def auth_origin(self) -> str:
         # used later as iss and aud when verifying the JWT
         p = urlparse(self.NEON_AUTH_URL)
         return f"{p.scheme}://{p.netloc}"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.CORS_ORIGINS.split(",")
+            if origin.strip().rstrip("/")
+        ]
 
 
 @lru_cache

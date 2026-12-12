@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.auth import CurrentUser, get_current_user
 from app.core.config import get_settings
@@ -8,6 +9,13 @@ from app.core.config import get_settings
 get_settings()  # fail fast: refuse to start if any env var is missing
 
 app = FastAPI(title="Akasha V2")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 @app.get("/health")

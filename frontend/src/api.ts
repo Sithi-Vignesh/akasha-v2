@@ -1,5 +1,7 @@
 import { authClient } from "./auth";
 
+const API_BASE = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
+
 export async function getToken(): Promise<string> {
   const { data, error } = await authClient.getSession();
   if (error) {
@@ -20,7 +22,7 @@ export async function apiFetch(
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
 
-  return fetch(`/api${path}`, {
+  return fetch(`${API_BASE}${path}`, {
     ...init,
     headers,
   });
