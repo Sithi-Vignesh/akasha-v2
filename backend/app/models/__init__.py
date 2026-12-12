@@ -1,4 +1,4 @@
-from app.models.base import Base
+from app.models.base import Base  # noqa: F401
 from app.models.chat import ChatThread  # noqa: F401
 from app.models.chunk import Chunk  # noqa: F401
 from app.models.profile import Profile, ProfileEntry  # noqa: F401
