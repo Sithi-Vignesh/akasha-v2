@@ -108,3 +108,130 @@ export async function saveProfile(fields: ProfileFields): Promise<ProfileData> {
     throw new ApiError(response.status, "Invalid response from server");
   }
 }
+
+
+export type EntryKind =
+  | "education"
+  | "experience"
+  | "project"
+  | "skill"
+  | "achievement";
+
+export interface EntryDetails {
+  score?: string;
+  bullets?: string[];
+  tech?: string[];
+  url?: string;
+  items?: string[];
+}
+
+export interface EntryData {
+  id: string;
+  kind: EntryKind;
+  title: string;
+  org: string | null;
+  start: string | null;
+  end: string | null;
+  details: EntryDetails;
+}
+
+export type EntryInput = Omit<EntryData, "id" | "kind">;
+
+async function parseEntryError(
+  response: Response,
+  fallbackMessage: string,
+): Promise<ApiError> {
+  if (response.status === 422) {
+    const fieldErrors: Record<string, string> = {};
+    try {
+      const data = (await response.json()) as {
+        detail?: Array<{ loc?: unknown[]; msg?: string }>;
+      };
+      if (Array.isArray(data.detail)) {
+        for (const item of data.detail) {
+          const loc = Array.isArray(item.loc) ? item.loc : [];
+          const key =
+            loc.find(
+              (part): part is string =>
+                typeof part === "string" &&
+                part !== "body" &&
+                part !== "details",
+            ) ?? "_form";
+          const rawMsg = typeof item.msg === "string" ? item.msg : "Invalid value";
+          const stripped = rawMsg.replace(/^Value error,\s*/, "");
+          fieldErrors[key] = stripped.includes("\n")
+            ? "Invalid value"
+            : stripped;
+        }
+      }
+    } catch {
+      // Ignore malformed 422 JSON
+    }
+    return new ApiError(422, "Please fix the highlighted fields", fieldErrors);
+  }
+
+  if (response.status === 409) {
+    return new ApiError(409, "You have reached the 100 entry limit");
+  }
+
+  return new ApiError(response.status, fallbackMessage);
+}
+
+export async function listEntries(): Promise<EntryData[]> {
+  const response = await apiFetch("/profile/entries");
+  if (!response.ok) {
+    throw await parseEntryError(response, "Could not load entries");
+  }
+  try {
+    return (await response.json()) as EntryData[];
+  } catch {
+    throw new ApiError(response.status, "Invalid response from server");
+  }
+}
+
+export async function createEntry(
+  kind: EntryKind,
+  input: EntryInput,
+): Promise<EntryData> {
+  const response = await apiFetch("/profile/entries", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, ...input }),
+  });
+  if (!response.ok) {
+    throw await parseEntryError(response, "Could not create entry");
+  }
+  try {
+    return (await response.json()) as EntryData;
+  } catch {
+    throw new ApiError(response.status, "Invalid response from server");
+  }
+}
+
+export async function updateEntry(
+  id: string,
+  input: EntryInput,
+): Promise<EntryData> {
+  const response = await apiFetch(`/profile/entries/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    throw await parseEntryError(response, "Could not update entry");
+  }
+  try {
+    return (await response.json()) as EntryData;
+  } catch {
+    throw new ApiError(response.status, "Invalid response from server");
+  }
+}
+
+export async function deleteEntry(id: string): Promise<void> {
+  const response = await apiFetch(`/profile/entries/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok && response.status !== 204) {
+    throw await parseEntryError(response, "Could not delete entry");
+  }
+}

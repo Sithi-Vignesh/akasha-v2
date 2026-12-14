@@ -223,7 +223,6 @@ export function ProfileForm() {
           </span>
         </div>
       </form>
-      <p className="muted-text">Knowledge base version {saved.kb_version}</p>
     </section>
   );
 }

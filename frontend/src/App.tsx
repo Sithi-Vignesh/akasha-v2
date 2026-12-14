@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { apiFetch } from "./api";
 import { authClient } from "./auth";
+import { EntriesEditor } from "./EntriesEditor";
 import { ProfileForm } from "./ProfileForm";
 
 interface MeResult {
@@ -118,6 +119,7 @@ export function App() {
             </div>
           )}
           <ProfileForm />
+          <EntriesEditor />
         </section>
       )}
     </main>
