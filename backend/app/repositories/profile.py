@@ -67,3 +67,26 @@ class ProfileEntryRepository(UserScopedRepository[ProfileEntry]):
             .offset(offset)
         )
         return list(self.session.scalars(stmt))
+
+    def list_ordered(
+        self,
+        user_id: UUID,
+        kind: str | None = None,
+    ) -> list[ProfileEntry]:
+        stmt = self._scoped(user_id)
+        if kind is not None:
+            stmt = stmt.where(ProfileEntry.kind == kind)
+        stmt = stmt.order_by(ProfileEntry.created_at, ProfileEntry.id)
+        return list(self.session.scalars(stmt))
+
+    def update(self, user_id: UUID, id_: UUID, **fields: Any) -> ProfileEntry | None:
+        forbidden = {"user_id", "id", "kind", "created_at"}
+        if forbidden & fields.keys():
+            raise ValueError("Cannot update immutable ProfileEntry fields")
+        entry = self.get(user_id, id_)
+        if entry is None:
+            return None
+        for key, value in fields.items():
+            setattr(entry, key, value)
+        self.session.flush()
+        return entry
