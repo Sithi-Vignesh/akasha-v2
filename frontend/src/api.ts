@@ -27,3 +27,84 @@ export async function apiFetch(
     headers,
   });
 }
+
+
+export interface ProfileData {
+  full_name: string | null;
+  headline: string | null;
+  email: string | null;
+  phone: string | null;
+  location: string | null;
+  github_url: string | null;
+  linkedin_url: string | null;
+  website_url: string | null;
+  summary: string | null;
+  kb_version: number;
+}
+
+export type ProfileFields = Omit<ProfileData, "kb_version">;
+
+export class ApiError extends Error {
+  status: number;
+  fieldErrors: Record<string, string>;
+
+  constructor(
+    status: number,
+    message: string,
+    fieldErrors: Record<string, string> = {},
+  ) {
+    super(message);
+    this.status = status;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
+export async function getProfile(): Promise<ProfileData> {
+  const response = await apiFetch("/profile");
+  if (!response.ok) {
+    throw new ApiError(response.status, "Could not load profile");
+  }
+  try {
+    return (await response.json()) as ProfileData;
+  } catch {
+    throw new ApiError(response.status, "Invalid response from server");
+  }
+}
+
+export async function saveProfile(fields: ProfileFields): Promise<ProfileData> {
+  const response = await apiFetch("/profile", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(fields),
+  });
+
+  if (response.status === 422) {
+    const fieldErrors: Record<string, string> = {};
+    try {
+      const data = (await response.json()) as {
+        detail?: Array<{ loc?: unknown[]; msg?: string }>;
+      };
+      if (Array.isArray(data.detail)) {
+        for (const item of data.detail) {
+          const field = item.loc?.[1];
+          if (typeof field === "string" && typeof item.msg === "string") {
+            fieldErrors[field] = item.msg.replace(/^Value error,\s*/, "");
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed 422 JSON
+    }
+    throw new ApiError(422, "Please fix the highlighted fields", fieldErrors);
+  }
+
+  if (!response.ok) {
+    throw new ApiError(response.status, "Could not save profile");
+  }
+
+  try {
+    return (await response.json()) as ProfileData;
+  } catch {
+    throw new ApiError(response.status, "Invalid response from server");
+  }
+}

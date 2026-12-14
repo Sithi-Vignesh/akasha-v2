@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { apiFetch } from "./api";
 import { authClient } from "./auth";
+import { ProfileForm } from "./ProfileForm";
 
 interface MeResult {
   status: number;
@@ -116,6 +117,7 @@ export function App() {
               <pre>{meResult.body}</pre>
             </div>
           )}
+          <ProfileForm />
         </section>
       )}
     </main>
