@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     NEON_AUTH_URL: str
     NEON_AUTH_JWKS_URL: str
     CORS_ORIGINS: str = "http://localhost:5173"
+    GITHUB_TOKEN: str | None = None
 
     @property
     def auth_origin(self) -> str:

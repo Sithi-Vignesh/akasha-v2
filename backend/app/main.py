@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.entries import router as entries_router
 from app.api.profile import router as profile_router
+from app.api.repos import router as repos_router
 from app.core.auth import CurrentUser, get_current_user
 from app.core.config import get_settings
 
@@ -20,6 +21,7 @@ app.add_middleware(
 )
 app.include_router(profile_router)
 app.include_router(entries_router)
+app.include_router(repos_router)
 
 
 @app.get("/health")
