@@ -353,3 +353,58 @@ def test_401_is_unavailable_and_logged(caplog):
     ):
         client.get_login(1)
     assert "401" in caplog.text
+
+
+def test_retry_failed_repo_requeues_and_wakes(client: TestClient, db: Session):
+    uid = uuid4()
+    repo = RepoRepository(db).add(uid, full_name="octocat/fail", default_branch="main")
+    repo.ingest_status = "failed"
+    db.flush()
+
+    as_user(uid, 12345)
+    with patch("app.api.repos.ingest_worker.wake") as mock_wake:
+        resp = client.post(f"/repos/{repo.id}/retry")
+
+    assert resp.status_code == 200
+    assert resp.json()["ingest_status"] == "pending"
+    mock_wake.assert_called_once()
+
+
+def test_retry_non_failed_repo_is_noop(client: TestClient, db: Session):
+    uid = uuid4()
+    repo = RepoRepository(db).add(uid, full_name="octocat/ready", default_branch="main")
+    repo.ingest_status = "ready"
+    db.flush()
+
+    as_user(uid, 12345)
+    with patch("app.api.repos.ingest_worker.wake") as mock_wake:
+        resp = client.post(f"/repos/{repo.id}/retry")
+
+    assert resp.status_code == 200
+    assert resp.json()["ingest_status"] == "ready"
+    mock_wake.assert_not_called()
+
+
+def test_retry_other_users_repo_returns_404(client: TestClient, db: Session):
+    user_a = uuid4()
+    user_b = uuid4()
+    repo = RepoRepository(db).add(
+        user_a, full_name="octocat/a-fail", default_branch="main"
+    )
+    repo.ingest_status = "failed"
+    db.flush()
+
+    as_user(user_b, 99999)
+    with patch("app.api.repos.ingest_worker.wake") as mock_wake:
+        resp = client.post(f"/repos/{repo.id}/retry")
+
+    assert resp.status_code == 404
+    mock_wake.assert_not_called()
+    db.refresh(repo)
+    assert repo.ingest_status == "failed"
+
+
+def test_retry_unknown_repo_returns_404(client: TestClient):
+    as_user(uuid4(), 12345)
+    resp = client.post(f"/repos/{uuid4()}/retry")
+    assert resp.status_code == 404

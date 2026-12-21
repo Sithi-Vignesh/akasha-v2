@@ -188,3 +188,31 @@ def delete_repo(
         ensure_profile(profile_repo, uid)
         profile_repo.bump_kb_version(uid)
     db.commit()
+
+
+@router.post("/repos/{repo_id}/retry", response_model=RepoOut)
+def retry_repo(
+    repo_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+    uid: Annotated[UUID, Depends(get_user_id)],
+) -> RepoOut:
+    repo_store = RepoRepository(db)
+    repo = repo_store.get(uid, repo_id)
+    if repo is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Repository not found",
+        )
+
+    changed = repo_store.requeue_failed(uid, repo_id)
+    db.commit()
+    if changed:
+        ingest_worker.wake()
+
+    repo = repo_store.get(uid, repo_id)
+    if repo is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Repository not found",
+        )
+    return RepoOut.model_validate(repo)
