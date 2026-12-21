@@ -6,6 +6,7 @@ import {
   deselectRepo,
   listGithubRepos,
   listRepos,
+  retryRepo,
   selectRepo,
 } from "./api";
 
@@ -89,6 +90,7 @@ export function RepoPicker() {
   const [rowState, setRowState] = useState<Record<string, RowState>>({});
   const [bulk, setBulk] = useState<BulkState>({ running: false, message: null });
   const [reloadToken, setReloadToken] = useState(0);
+  const [pollPaused, setPollPaused] = useState(false);
 
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -135,6 +137,129 @@ export function RepoPicker() {
       cancelled = true;
     };
   }, [reloadToken]);
+
+  const needsPolling =
+    !loading &&
+    !loadError &&
+    selected.some(
+      (r) => r.ingest_status === "pending" || r.ingest_status === "running",
+    );
+
+  useEffect(() => {
+    if (!needsPolling) {
+      setPollPaused(false);
+      return;
+    }
+
+    let cancelled = false;
+    let inFlight = false;
+    let timerId: number | undefined;
+    let failures = 0;
+    const startedAt = Date.now();
+
+    const nextDelay = (failureCount: number): number | null => {
+      const elapsed = Date.now() - startedAt;
+      if (elapsed >= 10 * 60 * 1000) {
+        return null;
+      }
+      const base = elapsed < 60 * 1000 ? 3000 : 10000;
+      const backoff = failureCount > 0 ? 3000 * 2 ** (failureCount - 1) : 0;
+      return Math.max(base, backoff);
+    };
+
+    const schedule = (failureCount: number) => {
+      if (cancelled) return;
+      const delayMs = nextDelay(failureCount);
+      if (delayMs === null) {
+        setPollPaused(true);
+        return;
+      }
+      timerId = window.setTimeout(tick, delayMs);
+    };
+
+    const tick = async () => {
+      if (cancelled || document.hidden || inFlight) return;
+      inFlight = true;
+      try {
+        const fresh = await listRepos();
+        if (cancelled || !mountedRef.current) return;
+        failures = 0;
+        setPollPaused(false);
+        const byId = new Map(fresh.map((r) => [r.id, r]));
+        setSelected((prev) =>
+          prev.map((row) => {
+            const updated = byId.get(row.id);
+            return updated
+              ? { ...row, ingest_status: updated.ingest_status }
+              : row;
+          }),
+        );
+        schedule(0);
+      } catch {
+        if (cancelled || !mountedRef.current) return;
+        failures += 1;
+        if (failures >= 5) {
+          setPollPaused(true);
+          return;
+        }
+        schedule(failures);
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (cancelled || document.hidden) return;
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+        timerId = undefined;
+      }
+      void tick();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    if (!document.hidden) {
+      schedule(0);
+    }
+
+    return () => {
+      cancelled = true;
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [needsPolling]);
+
+  async function handleRetry(repo: RepoData) {
+    const key = repo.full_name.toLowerCase();
+    setRowState((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], busy: true, error: undefined },
+    }));
+    try {
+      const updated = await retryRepo(repo.id);
+      if (!mountedRef.current) return;
+      setSelected((prev) =>
+        prev.map((r) => (r.id === updated.id ? updated : r)),
+      );
+      setRowState((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], busy: false, error: undefined },
+      }));
+    } catch (err: unknown) {
+      if (!mountedRef.current) return;
+      setRowState((prev) => ({
+        ...prev,
+        [key]: {
+          ...prev[key],
+          busy: false,
+          error:
+            err instanceof Error ? err.message : "Could not retry repository",
+        },
+      }));
+    }
+  }
 
   async function retryGithubOnly() {
     setGithubLoading(true);
@@ -326,6 +451,11 @@ export function RepoPicker() {
           Selected repositories ({selected.length} of {MAX_SELECTED_REPOS}{" "}
           selected)
         </h3>
+        {pollPaused && (
+          <p className="muted-text">
+            Status updates paused. Reload to resume.
+          </p>
+        )}
 
         {selected.length === 0 ? (
           <p className="muted-text">No repositories selected yet.</p>
@@ -343,6 +473,19 @@ export function RepoPicker() {
                     <span className="repo-badge">
                       {formatIngestBadge(repo.ingest_status)}
                     </span>
+                    {repo.ingest_status === "failed" && (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          aria-label={`Retry indexing ${repo.full_name}`}
+                          disabled={disabled}
+                          onClick={() => handleRetry(repo)}
+                        >
+                          Retry
+                        </button>
+                      </>
+                    )}
                     {state.error && (
                       <p role="alert" className="field-error">
                         {state.error}

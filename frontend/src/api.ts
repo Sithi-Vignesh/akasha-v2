@@ -334,3 +334,17 @@ export async function deselectRepo(id: string): Promise<void> {
     throw await parseRepoError(response, "Could not remove repository");
   }
 }
+
+export async function retryRepo(id: string): Promise<RepoData> {
+  const response = await apiFetch(`/repos/${encodeURIComponent(id)}/retry`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    throw await parseRepoError(response, "Could not retry repository");
+  }
+  try {
+    return (await response.json()) as RepoData;
+  } catch {
+    throw new ApiError(response.status, "Invalid response from server");
+  }
+}
