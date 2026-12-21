@@ -3,6 +3,7 @@ import { apiFetch } from "./api";
 import { authClient } from "./auth";
 import { EntriesEditor } from "./EntriesEditor";
 import { ProfileForm } from "./ProfileForm";
+import { RepoPicker } from "./RepoPicker";
 
 interface MeResult {
   status: number;
@@ -120,6 +121,7 @@ export function App() {
           )}
           <ProfileForm />
           <EntriesEditor />
+          <RepoPicker />
         </section>
       )}
     </main>

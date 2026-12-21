@@ -47,15 +47,18 @@ export type ProfileFields = Omit<ProfileData, "kb_version">;
 export class ApiError extends Error {
   status: number;
   fieldErrors: Record<string, string>;
+  retryAfter: number | null;
 
   constructor(
     status: number,
     message: string,
     fieldErrors: Record<string, string> = {},
+    retryAfter: number | null = null,
   ) {
     super(message);
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -233,5 +236,101 @@ export async function deleteEntry(id: string): Promise<void> {
   });
   if (!response.ok && response.status !== 204) {
     throw await parseEntryError(response, "Could not delete entry");
+  }
+}
+
+
+export interface GithubRepoData {
+  full_name: string;
+  description: string | null;
+  language: string | null;
+  default_branch: string;
+  pushed_at: string | null;
+  archived: boolean;
+  selected: boolean;
+}
+
+export interface RepoData {
+  id: string;
+  full_name: string;
+  default_branch: string;
+  last_commit_sha: string | null;
+  ingest_status: string;
+}
+
+async function parseRepoError(
+  response: Response,
+  fallback: string,
+): Promise<ApiError> {
+  let message = fallback;
+  try {
+    const data = (await response.json()) as { detail?: unknown };
+    if (typeof data.detail === "string" && data.detail.trim()) {
+      message = data.detail;
+    }
+  } catch {
+    // Keep fallback message on invalid JSON
+  }
+
+  let retryAfter: number | null = null;
+  if (response.status === 503) {
+    const raw = response.headers.get("Retry-After");
+    if (raw !== null) {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed) && parsed >= 1) {
+        retryAfter = parsed;
+      }
+    }
+  }
+
+  return new ApiError(response.status, message, {}, retryAfter);
+}
+
+export async function listGithubRepos(): Promise<GithubRepoData[]> {
+  const response = await apiFetch("/github/repos");
+  if (!response.ok) {
+    throw await parseRepoError(response, "Could not load GitHub repositories");
+  }
+  try {
+    return (await response.json()) as GithubRepoData[];
+  } catch {
+    throw new ApiError(response.status, "Invalid response from server");
+  }
+}
+
+export async function listRepos(): Promise<RepoData[]> {
+  const response = await apiFetch("/repos");
+  if (!response.ok) {
+    throw await parseRepoError(response, "Could not load repositories");
+  }
+  try {
+    return (await response.json()) as RepoData[];
+  } catch {
+    throw new ApiError(response.status, "Invalid response from server");
+  }
+}
+
+export async function selectRepo(fullName: string): Promise<RepoData> {
+  const response = await apiFetch("/repos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ full_name: fullName }),
+  });
+  if (!response.ok) {
+    throw await parseRepoError(response, "Could not add repository");
+  }
+  try {
+    return (await response.json()) as RepoData;
+  } catch {
+    throw new ApiError(response.status, "Invalid response from server");
+  }
+}
+
+export async function deselectRepo(id: string): Promise<void> {
+  const response = await apiFetch(`/repos/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!response.ok && response.status !== 204) {
+    throw await parseRepoError(response, "Could not remove repository");
   }
 }
