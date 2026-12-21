@@ -43,6 +43,7 @@ class RepoInfo:
     fork: bool
     private: bool
     owner_id: int
+    topics: tuple[str, ...] = ()
 
 
 class TTLCache:
@@ -118,6 +119,7 @@ def _to_repo_info(item: dict[str, Any]) -> RepoInfo:
         fork=bool(item.get("fork", False)),
         private=bool(item.get("private", False)),
         owner_id=int(owner["id"]),
+        topics=tuple(str(t) for t in (item.get("topics") or [])),
     )
 
 
@@ -151,14 +153,18 @@ class GithubClient:
         self,
         path: str,
         params: dict[str, Any] | None = None,
+        *,
+        accept: str | None = None,
+        raw_text: bool = False,
     ) -> Any:
         delays = (0.5, 1.0)
         last_status: int | str = "error"
+        headers = {"Accept": accept} if accept is not None else None
 
         for attempt in range(3):
             start = time.monotonic()
             try:
-                response = self._http.get(path, params=params)
+                response = self._http.get(path, params=params, headers=headers)
             except httpx.TransportError as exc:
                 elapsed_ms = int((time.monotonic() - start) * 1000)
                 logger.info(
@@ -209,6 +215,9 @@ class GithubClient:
 
             if not 200 <= response.status_code < 300:
                 raise GithubUnavailable(retry_after=None)
+
+            if raw_text:
+                return response.text
 
             try:
                 return response.json()
@@ -269,6 +278,21 @@ class GithubClient:
         if not isinstance(data, dict):
             raise GithubUnavailable(retry_after=None)
         return _to_repo_info(data)
+
+    def get_readme(self, owner: str, name: str) -> str | None:
+        quoted_owner = quote(owner, safe="")
+        quoted_name = quote(name, safe="")
+        try:
+            text = self._request(
+                f"/repos/{quoted_owner}/{quoted_name}/readme",
+                accept="application/vnd.github.raw+json",
+                raw_text=True,
+            )
+        except GithubNotFound:
+            return None
+        if not isinstance(text, str):
+            raise GithubUnavailable(retry_after=None)
+        return text
 
 
 @lru_cache
