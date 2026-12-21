@@ -21,6 +21,7 @@ class ChunkRepository(UserScopedRepository[Chunk]):
         embedding: list[float],
         k: int = 8,
         *,
+        embedding_model: str,
         source_type: str | None = None,
     ) -> list[tuple[Chunk, float]]:
         if len(embedding) != _EMBEDDING_DIM:
@@ -29,7 +30,11 @@ class ChunkRepository(UserScopedRepository[Chunk]):
             raise ValueError(f"k must be between 1 and {_MAX_K}")
 
         distance = Chunk.embedding.cosine_distance(embedding).label("distance")
-        stmt = self._scoped(user_id).add_columns(distance)
+        stmt = (
+            self._scoped(user_id)
+            .add_columns(distance)
+            .where(Chunk.embedding_model == embedding_model)
+        )
         if source_type is not None:
             stmt = stmt.where(Chunk.source_type == source_type)
         stmt = stmt.order_by(distance).limit(k)

@@ -188,11 +188,11 @@ def test_chunk_search_never_crosses_users(db, a, b):
         ],
     )
 
-    hits_a = c.search(a, vec(0), k=10)
+    hits_a = c.search(a, vec(0), k=10, embedding_model="unknown")
     assert [h.content for h, _ in hits_a] == ["A"]
     assert hits_a[0][1] == pytest.approx(0.0, abs=1e-6)
-    assert [h.content for h, _ in c.search(b, vec(0), k=10)] == ["B"]
-    assert c.search(uuid4(), vec(0)) == []
+    assert [h.content for h, _ in c.search(b, vec(0), k=10, embedding_model="unknown")] == ["B"]
+    assert c.search(uuid4(), vec(0), embedding_model="unknown") == []
 
 
 def test_chunk_delete_by_source_is_scoped(db, a, b):
@@ -214,7 +214,7 @@ def test_chunk_delete_by_source_is_scoped(db, a, b):
 @pytest.mark.parametrize(("emb", "k"), [([0.0] * 10, 5), (vec(0), 0), (vec(0), 51)])
 def test_chunk_search_validation(db, a, emb, k):
     with pytest.raises(ValueError):
-        ChunkRepository(db).search(a, emb, k=k)
+        ChunkRepository(db).search(a, emb, k=k, embedding_model="unknown")
 
 
 def test_chunk_add_many_rejects_user_id(db, a, b):

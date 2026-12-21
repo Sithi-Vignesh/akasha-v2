@@ -27,6 +27,9 @@ class Chunk(Base):
     source_id: Mapped[str] = mapped_column(Text)
     content: Mapped[str] = mapped_column(Text)
     embedding: Mapped[Any] = mapped_column(Vector(768))
+    embedding_model: Mapped[str] = mapped_column(
+        Text, default="unknown", server_default="unknown"
+    )
     meta: Mapped[dict[str, Any]] = mapped_column(
         JSONB, default=dict, server_default="{}"
     )
