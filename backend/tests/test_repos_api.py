@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
-from app.api.repos import get_github_account_id
+from app.api.repos import MAX_SELECTED_REPOS, get_github_account_id
 from app.core.auth import CurrentUser, get_current_user
 from app.core.db import get_engine
 from app.main import app
@@ -254,18 +254,21 @@ def test_post_11th_repo_returns_409(client: TestClient, db: Session):
     uid = uuid4()
     as_user(uid, 12345)
     repo_store = RepoRepository(db)
-    for i in range(10):
+    for i in range(MAX_SELECTED_REPOS):
         repo_store.add(uid, full_name=f"octocat/repo-{i}", default_branch="main")
     db.flush()
 
+    over_cap_name = f"octocat/repo-{MAX_SELECTED_REPOS}"
+
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
-            200, json=_sample_repo_payload("octocat/repo-10", owner_id=12345)
+            200, json=_sample_repo_payload(over_cap_name, owner_id=12345)
         )
 
     app.dependency_overrides[get_github_client] = lambda: _make_github_client(handler)
-    resp = client.post("/repos", json={"full_name": "octocat/repo-10"})
+    resp = client.post("/repos", json={"full_name": over_cap_name})
     assert resp.status_code == 409
+    assert str(MAX_SELECTED_REPOS) in resp.json()["detail"]
 
 
 def test_user_isolation_repos_and_delete(client: TestClient, db: Session):

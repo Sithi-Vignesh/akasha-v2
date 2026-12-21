@@ -23,6 +23,8 @@ from app.services.github_identity import (
     resolve_github_account_id,
 )
 
+MAX_SELECTED_REPOS = 100
+
 router = APIRouter(tags=["repos"])
 
 
@@ -79,7 +81,7 @@ def list_github_repos(
     except GithubError as exc:
         raise to_http(exc) from exc
 
-    stored = RepoRepository(db).list_all(uid, limit=100)
+    stored = RepoRepository(db).list_all(uid, limit=MAX_SELECTED_REPOS)
     selected_names = {r.full_name.lower() for r in stored}
 
     return [
@@ -101,7 +103,7 @@ def list_selected_repos(
     db: Annotated[Session, Depends(get_db)],
     uid: Annotated[UUID, Depends(get_user_id)],
 ) -> list[RepoOut]:
-    repos = RepoRepository(db).list_all(uid, limit=100)
+    repos = RepoRepository(db).list_all(uid, limit=MAX_SELECTED_REPOS)
     repos.sort(key=lambda r: (r.created_at, r.full_name))
     return [RepoOut.model_validate(r) for r in repos]
 
@@ -138,10 +140,10 @@ def select_repo(
         response.status_code = status.HTTP_200_OK
         return RepoOut.model_validate(existing)
 
-    if repo_store.count(uid) >= 10:
+    if repo_store.count(uid) >= MAX_SELECTED_REPOS:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Repository limit reached (10)",
+            detail=f"Repository limit reached ({MAX_SELECTED_REPOS})",
         )
 
     try:
