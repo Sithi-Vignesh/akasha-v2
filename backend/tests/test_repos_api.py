@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db
 from app.api.repos import MAX_SELECTED_REPOS, get_github_account_id
 from app.core.auth import CurrentUser, get_current_user
-from app.core.db import get_engine
 from app.main import app
 from app.repositories import ChunkRepository, ProfileRepository, RepoRepository
 from app.services.github import (
@@ -20,19 +19,6 @@ from app.services.github import (
     get_github_client,
 )
 from app.services.github_identity import GithubNotLinked, resolve_github_account_id
-
-
-@pytest.fixture
-def db():
-    conn = get_engine().connect()
-    outer = conn.begin()
-    session = Session(bind=conn, join_transaction_mode="create_savepoint")
-    try:
-        yield session
-    finally:
-        session.close()
-        outer.rollback()
-        conn.close()
 
 
 @pytest.fixture

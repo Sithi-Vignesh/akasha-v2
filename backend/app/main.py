@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
@@ -8,10 +9,22 @@ from app.api.profile import router as profile_router
 from app.api.repos import router as repos_router
 from app.core.auth import CurrentUser, get_current_user
 from app.core.config import get_settings
+from app.services import ingest_worker
 
 get_settings()  # fail fast: refuse to start if any env var is missing
 
-app = FastAPI(title="Akasha V2")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if get_settings().INGEST_WORKER_ENABLED:
+        ingest_worker.start()
+    try:
+        yield
+    finally:
+        ingest_worker.stop()
+
+
+app = FastAPI(title="Akasha V2", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,

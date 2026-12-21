@@ -10,6 +10,7 @@ from app.api.deps import get_db, get_user_id
 from app.api.entries import ensure_profile
 from app.repositories import ChunkRepository, ProfileRepository, RepoRepository
 from app.schemas.repo import GithubRepoOut, RepoOut, RepoSelectIn
+from app.services import ingest_worker
 from app.services.github import (
     GithubClient,
     GithubError,
@@ -154,6 +155,7 @@ def select_repo(
         )
         db.commit()
         db.refresh(created)
+        ingest_worker.wake()
         response.status_code = status.HTTP_201_CREATED
         return RepoOut.model_validate(created)
     except IntegrityError:
