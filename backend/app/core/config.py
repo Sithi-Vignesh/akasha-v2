@@ -20,6 +20,17 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     INGEST_WORKER_ENABLED: bool = True
 
+    LLM_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = "gemini-3.5-flash"
+    LLM_FALLBACK_MODEL: str = "gemini-3.5-flash-lite"
+    LLM_TIMEOUT_S: int = 60
+    LLM_MAX_RETRIES: int = 2
+
+    @property
+    def llm_api_key(self) -> str:
+        return self.LLM_API_KEY or self.GEMINI_API_KEY
+
     @property
     def auth_origin(self) -> str:
         # used later as iss and aud when verifying the JWT

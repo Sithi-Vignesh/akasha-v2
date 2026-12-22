@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from typing import Annotated
 
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,9 +9,10 @@ from app.api.entries import router as entries_router
 from app.api.profile import router as profile_router
 from app.api.repos import router as repos_router
 from app.core.auth import CurrentUser, get_current_user
-from app.core.config import get_settings
+from app.core.config import ENV_FILE, get_settings
 from app.services import ingest_worker
 
+load_dotenv(ENV_FILE, override=False)
 get_settings()  # fail fast: refuse to start if any env var is missing
 
 

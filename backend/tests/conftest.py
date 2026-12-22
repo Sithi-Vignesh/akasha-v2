@@ -1,5 +1,6 @@
 import os
 
+os.environ["LANGSMITH_TRACING"] = "false"
 # Disable the background ingest worker before importing app/get_settings().
 os.environ["INGEST_WORKER_ENABLED"] = "false"
 
