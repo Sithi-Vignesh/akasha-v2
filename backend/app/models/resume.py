@@ -23,6 +23,7 @@ class JobTarget(Base):
     __tablename__ = "job_targets"
     __table_args__ = (
         Index("ix_job_targets_user_id_created_at", "user_id", "created_at"),
+        UniqueConstraint("user_id", "jd_hash", name="uq_job_targets_user_id_jd_hash"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -50,8 +51,10 @@ class Resume(Base):
         ForeignKey("job_targets.id", ondelete="CASCADE")
     )
     version: Mapped[int] = mapped_column(Integer)
-    latex: Mapped[str] = mapped_column(Text)
+    latex: Mapped[str | None] = mapped_column(Text)
     kb_version: Mapped[int] = mapped_column(Integer)
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    model: Mapped[str | None] = mapped_column(Text)
     sources: Mapped[list[Any]] = mapped_column(
         JSONB, default=list, server_default="[]"
     )

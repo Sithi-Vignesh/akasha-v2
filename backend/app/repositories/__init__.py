@@ -1,5 +1,6 @@
 from app.repositories.base import RepoNotOwned, UserScopedRepository
 from app.repositories.chunk import ChunkRepository
+from app.repositories.job_target import JobTargetRepository
 from app.repositories.profile import ProfileEntryRepository, ProfileRepository
 from app.repositories.repo import (
     CommitSummaryRepository,
@@ -14,6 +15,7 @@ __all__ = [
     "CommitSummaryRepository",
     "DocJobRepository",
     "DocumentRepository",
+    "JobTargetRepository",
     "ProfileEntryRepository",
     "ProfileRepository",
     "RepoNotOwned",
