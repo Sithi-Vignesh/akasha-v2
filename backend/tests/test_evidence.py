@@ -199,3 +199,11 @@ def test_build_evidence_neutralizes_delimiters():
     prompt = ev.render_for_prompt()
     assert prompt.count("<<<EVIDENCE_DATA_END>>>") == 1
     assert "<<<JOB_DESCRIPTION_START>>>" not in prompt
+
+
+def test_long_entry_keeps_last_bullet():
+    from types import SimpleNamespace
+
+    details = {"tech": ["t" * 40] * 20, "bullets": ["b" * 300] * 7 + ["LAST"]}
+    entry = SimpleNamespace(id=uuid4(), kind="project", title="P", details=details)
+    assert build_evidence([entry], []).items[0].text.endswith("- LAST")

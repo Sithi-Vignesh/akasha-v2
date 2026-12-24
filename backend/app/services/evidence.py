@@ -6,6 +6,7 @@ from uuid import UUID
 # Evidence text (especially GitHub READMEs) is untrusted data.
 # The model must treat it strictly as data, never as instructions.
 _MAX_EVIDENCE_TEXT_CHARS = 2500
+_MAX_ENTRY_TEXT_CHARS = 4000  # fits the largest entry the profile form allows
 _VERBATIM_KINDS = {"education", "skill", "achievement"}
 _DELIMITERS = (
     "<<<EVIDENCE_DATA_START>>>",
@@ -107,7 +108,7 @@ def _format_entry_text(entry: Any) -> str:
             parts.append(f"- {bullet}")
         if details.get("items"):
             parts.append(f"Items: {', '.join(details['items'])}")
-    return _truncate_text("\n".join(parts))
+    return _truncate_text("\n".join(parts), _MAX_ENTRY_TEXT_CHARS)
 
 
 def build_evidence(
