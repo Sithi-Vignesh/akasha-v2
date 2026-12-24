@@ -7,8 +7,45 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_user_id
 from app.repositories import JobTargetRepository
 from app.schemas.job_target import JobTargetCreate, JobTargetOut, JobTargetSummaryOut
+from app.schemas.resume import GenerateResumeRequest, GenerateResumeResponse
+import logging
+
+from app.services.embedder import EmbedError
+from app.services.resume_graph import GenerationError
+from app.services.resume_service import (
+    ResumeAlreadyGenerating, ResumeEvidenceMissing, ResumeNotFound,
+    ResumeProfileMissing, ResumeRateLimited, generate_resume,
+)
+
+logger = logging.getLogger("akasha.resume")
 
 router = APIRouter(prefix="/job-targets", tags=["job-targets"])
+
+
+@router.post("/{job_target_id}/generate", response_model=GenerateResumeResponse)
+def generate_job_resume(
+    job_target_id: UUID,
+    body: GenerateResumeRequest,
+    db: Annotated[Session, Depends(get_db)],
+    uid: Annotated[UUID, Depends(get_user_id)],
+) -> GenerateResumeResponse:
+    try:
+        row, notices, cached = generate_resume(db, uid, job_target_id, regenerate=body.regenerate)
+    except ResumeNotFound:
+        raise HTTPException(status_code=404, detail="Job target not found") from None
+    except ResumeProfileMissing:
+        raise HTTPException(status_code=422, detail="Profile not found") from None
+    except ResumeEvidenceMissing:
+        raise HTTPException(status_code=422, detail="Add experience, a project, or a repository before generating") from None
+    except ResumeRateLimited:
+        raise HTTPException(status_code=429, detail="Daily resume generation limit reached") from None
+    except ResumeAlreadyGenerating:
+        raise HTTPException(status_code=409, detail="A resume is already being generated") from None
+    except (GenerationError, EmbedError) as exc:
+        logger.warning("Resume generation failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Resume generation failed") from None
+    fields = ("id", "job_target_id", "version", "kb_version", "content", "sources", "created_at")
+    return GenerateResumeResponse(**{f: getattr(row, f) for f in fields}, notices=notices, cached=cached)
 
 
 @router.post("", response_model=JobTargetOut, status_code=status.HTTP_201_CREATED)

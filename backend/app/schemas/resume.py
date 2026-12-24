@@ -2,7 +2,8 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.services.evidence import EvidenceSet
 
@@ -40,6 +41,23 @@ class ResumeContent(BaseModel):
     projects: list[ResumeItem] = Field(default_factory=list)
     skills: list[ResumeItem] = Field(default_factory=list)
     achievements: list[ResumeItem] = Field(default_factory=list)
+
+
+class GenerateResumeRequest(BaseModel):
+    regenerate: bool = False
+
+
+class GenerateResumeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    job_target_id: UUID
+    version: int
+    kb_version: int
+    content: dict[str, Any]
+    sources: list[Any]
+    created_at: datetime
+    notices: list[str]
+    cached: bool
 
 
 def _format_dates(start: str | None, end: str | None) -> str | None:

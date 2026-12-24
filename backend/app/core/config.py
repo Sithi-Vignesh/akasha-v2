@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     LLM_FALLBACK_MODEL: str = "gemini-3.5-flash-lite"
     LLM_TIMEOUT_S: int = 60
     LLM_MAX_RETRIES: int = 2
+    RESUME_DAILY_LLM_CALL_LIMIT: int = 20
 
     @property
     def llm_api_key(self) -> str:

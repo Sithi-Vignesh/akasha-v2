@@ -9,6 +9,7 @@ class FakeSession:
     def __init__(self): self.commits = 0; self.in_transaction = False
     def commit(self): self.commits += 1; self.in_transaction = False
     def rollback(self): self.in_transaction = False
+    def scalar(self, *a, **k): return 0
 
 
 def _setup(monkeypatch, *, entries=None, kb=1, latest=None, model=None, fail=False):
@@ -60,7 +61,7 @@ def test_cross_user_access_is_not_found(monkeypatch):
 
 def test_empty_profile(monkeypatch):
     db, u, j, _ = _setup(monkeypatch, entries=[])
-    with pytest.raises(ValueError): svc.generate_resume(db, u, j)
+    with pytest.raises(svc.ResumeEvidenceMissing): svc.generate_resume(db, u, j)
 
 
 def test_generation_failure_saves_nothing(monkeypatch):
