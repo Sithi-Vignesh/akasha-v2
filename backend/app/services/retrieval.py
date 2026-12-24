@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.repositories import ChunkRepository
 from app.services.embedder import Embedder
+from langsmith import traceable
 
 _VECTOR_CANDIDATES = 30
 _MAX_JD_CHARS = 6000
@@ -51,6 +52,11 @@ def _repo_terms(meta: dict[str, Any], full_name: str) -> set[str]:
     return terms
 
 
+def _trace_inputs(inputs: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in inputs.items() if k not in {"session", "embedder"}}
+
+
+@traceable(process_inputs=_trace_inputs)
 def retrieve_repos(
     session: Session,
     user_id: UUID,

@@ -9,6 +9,7 @@ from app.repositories.repo import (
     RepoOwnedRepository,
     RepoRepository,
 )
+from app.repositories.resume import RepoCardRepository, ResumeRepository
 
 __all__ = [
     "ChunkRepository",
@@ -22,4 +23,6 @@ __all__ = [
     "RepoOwnedRepository",
     "RepoRepository",
     "UserScopedRepository",
+    "ResumeRepository",
+    "RepoCardRepository",
 ]
