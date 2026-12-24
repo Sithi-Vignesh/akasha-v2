@@ -28,6 +28,59 @@ export async function apiFetch(
   });
 }
 
+export interface JobTargetInput {
+  title: string;
+  company: string | null;
+  jd_text: string;
+}
+
+export interface ResumeBulletData { text: string; evidence: string[] }
+export interface ResumeItemData {
+  heading: string;
+  subheading: string | null;
+  dates: string | null;
+  link: string | null;
+  bullets: ResumeBulletData[];
+}
+export interface GeneratedResumeData {
+  id: string;
+  job_target_id: string;
+  version: number;
+  kb_version: number;
+  content: Record<string, ResumeItemData[]>;
+  sources: Array<{ label: string; title: string }>;
+  created_at: string;
+  notices: string[];
+  cached: boolean;
+}
+
+async function readApiDetail(response: Response, fallback: string): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body === "object" && body !== null && "detail" in body) {
+      const detail = (body as { detail?: unknown }).detail;
+      if (typeof detail === "string") return detail;
+    }
+  } catch { /* retain fallback */ }
+  return fallback;
+}
+
+export async function createJobTarget(input: JobTargetInput): Promise<{ id: string }> {
+  const response = await apiFetch("/job-targets", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+  });
+  if (!response.ok) throw new ApiError(response.status, await readApiDetail(response, "Could not save job description"));
+  return await response.json() as { id: string };
+}
+
+export async function generateResume(jobTargetId: string, regenerate: boolean): Promise<GeneratedResumeData> {
+  const response = await apiFetch(`/job-targets/${encodeURIComponent(jobTargetId)}/generate`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ regenerate }),
+  });
+  if (!response.ok) throw new ApiError(response.status, await readApiDetail(response, "Resume generation failed"));
+  return await response.json() as GeneratedResumeData;
+}
+
 
 export interface ProfileData {
   full_name: string | null;

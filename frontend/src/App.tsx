@@ -4,6 +4,7 @@ import { authClient } from "./auth";
 import { EntriesEditor } from "./EntriesEditor";
 import { ProfileForm } from "./ProfileForm";
 import { RepoPicker } from "./RepoPicker";
+import { ResumeGenerator } from "./components/ResumeGenerator";
 
 interface MeResult {
   status: number;
@@ -122,6 +123,7 @@ export function App() {
           <ProfileForm />
           <EntriesEditor />
           <RepoPicker />
+          <ResumeGenerator />
         </section>
       )}
     </main>
