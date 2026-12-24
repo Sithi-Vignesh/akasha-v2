@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from app.schemas.resume import GeneratedBullet, GeneratedItem, GeneratedResume
 from app.services.evidence import RepoCardInput, build_evidence
-from app.services.resume_validate import drop_invalid, validate
+from app.services.resume_validate import ValidationConstraints, drop_invalid, validate
 
 
 def _sample_evidence():
@@ -157,3 +157,62 @@ def test_validate_non_prompt_anchor_citation_duplicate_empty_and_percent():
     cleaned, dropped = drop_invalid(generated, errors)
     assert dropped == 5
     assert cleaned.items == []
+
+
+def test_validate_constraints_missing_required_and_too_many_optional_and_bullets():
+    exp = SimpleNamespace(
+        id=uuid4(),
+        kind="experience",
+        title="Backend Engineer",
+        org="Acme",
+        start="2023",
+        end="2024",
+        details={"bullets": ["Built APIs"]},
+    )
+    proj = SimpleNamespace(
+        id=uuid4(),
+        kind="project",
+        title="Proj A",
+        details={"bullets": ["Did X"]},
+    )
+    repo = RepoCardInput(repo_id=uuid4(), full_name="alice/repo", text="Repo text")
+    ev = build_evidence([exp, proj], [repo])
+    exp_label = next(i.label for i in ev.items if i.ref_id == exp.id)
+    proj_label = next(i.label for i in ev.items if i.ref_id == proj.id)
+    repo_label = next(i.label for i in ev.items if i.ref_id == repo.repo_id)
+
+    constraints = ValidationConstraints(
+        required_anchors={exp_label},
+        pool_anchors={proj_label, repo_label},
+        max_optional=1,
+        min_optional=1,
+        min_bullets=1,
+        max_bullets=2,
+        entry_titles={exp_label: "Backend Engineer"},
+    )
+    generated = GeneratedResume(
+        items=[
+            GeneratedItem(
+                anchor=proj_label,
+                bullets=[
+                    GeneratedBullet(text="B1", evidence=[proj_label]),
+                    GeneratedBullet(text="B2", evidence=[proj_label]),
+                    GeneratedBullet(text="B3", evidence=[proj_label]),
+                ],
+            ),
+            GeneratedItem(
+                anchor=repo_label,
+                bullets=[GeneratedBullet(text="R1", evidence=[repo_label])],
+            ),
+        ]
+    )
+    errors = validate(generated, ev, constraints)
+    codes = [e.code for e in errors]
+    assert "missing_required_item" in codes
+    assert "too_many_bullets" in codes
+    assert "too_many_optional" in codes
+
+    cleaned, dropped = drop_invalid(generated, errors)
+    assert dropped == 2
+    assert len(cleaned.items) == 1
+    assert len(cleaned.items[0].bullets) == 2

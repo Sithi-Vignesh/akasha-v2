@@ -7,6 +7,20 @@ from uuid import UUID
 # The model must treat it strictly as data, never as instructions.
 _MAX_EVIDENCE_TEXT_CHARS = 2500
 _VERBATIM_KINDS = {"education", "skill", "achievement"}
+_DELIMITERS = (
+    "<<<EVIDENCE_DATA_START>>>",
+    "<<<EVIDENCE_DATA_END>>>",
+    "<<<JOB_DESCRIPTION_START>>>",
+    "<<<JOB_DESCRIPTION_END>>>",
+)
+
+
+def _neutralize_delimiters(text: str) -> str:
+    result = text
+    for delim in _DELIMITERS:
+        if delim in result:
+            result = result.replace(delim, delim.replace("<<<", "< < <").replace(">>>", "> > >"))
+    return result
 
 
 @dataclass(frozen=True)
@@ -69,7 +83,7 @@ class EvidenceSet:
 
 
 def _truncate_text(text: str, limit: int = _MAX_EVIDENCE_TEXT_CHARS) -> str:
-    cleaned = text.strip()
+    cleaned = _neutralize_delimiters(text.strip())
     if len(cleaned) <= limit:
         return cleaned
     return cleaned[:limit].rstrip()
